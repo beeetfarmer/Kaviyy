@@ -1,24 +1,32 @@
 package com.nl.kaviyy.core.designsystem.component
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.nl.kaviyy.core.designsystem.icon.KavitaIcons
+import com.nl.kaviyy.core.designsystem.theme.Appearance
 import com.nl.kaviyy.core.designsystem.theme.KavitaTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class CompositeComponentsTest {
@@ -138,6 +146,48 @@ class CompositeComponentsTest {
     }
 
     @Test
+    fun switchingTabsNeverHighlightsTwoTabsLight() = assertSingleHighlightWhileSwitching(Appearance.Light)
+
+    @Test
+    fun switchingTabsNeverHighlightsTwoTabsDark() = assertSingleHighlightWhileSwitching(Appearance.Dark)
+
+    private fun assertSingleHighlightWhileSwitching(appearance: Appearance) {
+        val labels = listOf("Home", "Library", "Lists", "Downloads", "Profile")
+        compose.setContent {
+            KavitaTheme(appearance = appearance) {
+                var selected by remember { mutableIntStateOf(0) }
+                FloatingTabBar(
+                    items = labels.map { TabItem(it, KavitaIcons.Home) },
+                    selectedIndex = selected,
+                    onSelect = { selected = it },
+                    searchLabel = "Search",
+                    onSearch = {},
+                )
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        for (from in labels.indices) {
+            for (to in labels.indices.filter { it != from }) {
+                compose.onNodeWithText(labels[from]).performClick()
+                compose.mainClock.advanceTimeBy(1_000)
+                compose.onNodeWithText(labels[to]).performClick()
+                compose.mainClock.advanceTimeByFrame()
+                val old = highlightPixel(labels[from])
+                assertTrue(old.isNeutral(), "${labels[from]} still highlighted after switching to ${labels[to]}: $old")
+            }
+        }
+    }
+
+    /** A pixel inside the tab's pill, above its icon, where only the highlight background shows. */
+    private fun highlightPixel(label: String): Color {
+        val pixels = compose.onNodeWithText(label).captureToImage().toPixelMap()
+        return pixels[pixels.width / 2, pixels.height / 8]
+    }
+
+    // The bar is neutral grey in both themes, so any accent tint left on a cell is its highlight.
+    private fun Color.isNeutral() = maxOf(red, green, blue) - minOf(red, green, blue) < TINT_TOLERANCE
+
+    @Test
     fun sheetHeaderButtonsWork() {
         var cancelled = false
         var applied = false
@@ -185,3 +235,5 @@ class CompositeComponentsTest {
         compose.onNodeWithText("M").assertDoesNotExist()
     }
 }
+
+private const val TINT_TOLERANCE = 0.02f
