@@ -152,11 +152,13 @@ private fun TabCell(
     modifier: Modifier,
 ) {
     val colors = Kavita.colors
-    val bg by animateColorAsState(
+    val highlight by animateColorAsState(
         if (selected) colors.accentContainer else Color.Transparent,
         tween(TAB_ANIM_MS),
         label = "tab",
     )
+    // Only the newly selected tab fades in; the old one clears in the same frame so two tabs never look selected.
+    val bg = if (selected) highlight else Color.Transparent
     val fg = if (selected) colors.accent else colors.tabInactive
     Column(
         modifier =
